@@ -6,6 +6,28 @@
 #include <unistd.h>
 #include <string.h>
 
+int send_all(int fd, const char *buffer, size_t length)
+{
+    size_t total_sent = 0;
+
+    while (total_sent < length)
+    {
+        ssize_t n = send(fd, buffer + total_sent,
+                         length - total_sent, 0);
+
+        if (n > 0)
+        {
+            total_sent += n;
+        }
+        else
+        {
+            return -1;
+        }
+    }
+
+    return 0;
+}
+
 int main(void) {
     int client_socket;
     char client_buffer[1024];
@@ -45,24 +67,14 @@ int main(void) {
         }
 
         /* 2. Send the full message (handles partial writes) */
-        size_t total_sent = 0;
         size_t len = strlen(message);
 
-        while (total_sent < len) {
-            ssize_t n = send(client_socket, message + total_sent, len - total_sent, 0);
-
-            if (n > 0) {
-                total_sent += n;
-            } else {
+        if (send_all(client_socket, message, strlen(message)) == -1)
+            {
                 perror("send failed");
                 stop = 1;
                 break;
             }
-        }
-
-        if (stop) {
-            break;
-        }
 
         /* 3. Receive a full '\n'-delimited reply (handles partial reads) */
         size_t total_recv = 0;

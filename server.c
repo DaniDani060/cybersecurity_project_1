@@ -8,6 +8,27 @@
 #include <errno.h>
 #include <string.h>
 
+int send_all(int fd, const char *buffer, size_t length)
+{
+    size_t total_sent = 0;
+
+    while (total_sent < length)
+    {
+        ssize_t n = send(fd, buffer + total_sent,
+                         length - total_sent, 0);
+
+        if (n > 0)
+        {
+            total_sent += n;
+        }
+        else
+        {
+            return -1;
+        }
+    }
+
+    return 0;
+}
 
 int main(void) {
     char buffer[1024];
@@ -64,43 +85,37 @@ int main(void) {
                                                     /*receiving*/
     while (1) {
         /* 1. Receive a full '\n'-delimited message (handles partial reads) */
-       size_t total = 0;
-int stop = 0;
+        size_t total = 0;
+        int stop = 0;
 
-while (!stop) {
+            while (!stop) {
+                     // 1. Receive additional bytes
+                     ssize_t n = recv(client,buffer + total,sizeof(buffer) - 1 - total, 0);
 
-    // 1. Receive additional bytes
-    ssize_t n = recv(
-        client,
-        buffer + total,
-        sizeof(buffer) - 1 - total,
-        0
-    );
+                 // 2. Handle recv() result
+                    if (n > 0) {
 
-    // 2. Handle recv() result
-    if (n > 0) {
+                         total += (size_t)n;
+                        buffer[total] = '\0';
 
-        total += (size_t)n;
-        buffer[total] = '\0';
+                    } else if (n == 0) {
 
-    } else if (n == 0) {
+                         printf("Client disconnected.\n");
+                         break;
 
-        printf("Client disconnected.\n");
-        break;
+                     } else {
 
-    } else {
+                             if (errno == EINTR) {
+                             continue;
+                            }
 
-        if (errno == EINTR) {
-            continue;
-        }
+                 if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                    continue;
+                             }
 
-        if (errno == EAGAIN || errno == EWOULDBLOCK) {
-            continue;
-        }
-
-        perror("recv failed");
-        break;
-    }
+                     perror("recv failed");
+                 break;
+                 }
 
     // 3. Process every complete message
     while (1) {
@@ -143,25 +158,14 @@ while (!stop) {
         }
 
                                             /* Send the full reply (handles partial writes) */
-        size_t total_sent = 0;
         size_t len = strlen(buffer);
 
-        while (total_sent < len) {
-            ssize_t n = send(client, buffer + total_sent, len - total_sent, 0);
-
-            if (n > 0) {
-                total_sent += n;
-            } else {
-                perror("send failed");
-                stop = 1;
-                break;
-            }
-        }
-
-        if (stop) {
-            break;
-        }
-    }
+       if (send_all(client, message, strlen(message)) == -1)
+                {
+                    perror("send failed");
+                     stop = 1;
+                    break;
+                }
 
     close(client);
     close(server_socket);
