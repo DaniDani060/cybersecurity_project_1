@@ -7,6 +7,8 @@
 #include <sys/time.h>
 #include <errno.h>
 #include <string.h>
+#include <signal.h>
+#include <errno.h>
 
 int send_all(int fd, const char *buffer, size_t length)
 {
@@ -21,16 +23,28 @@ int send_all(int fd, const char *buffer, size_t length)
         {
             total_sent += n;
         }
-        else
-        {
-            return -1;
-        }
+     else if (n < 0) {
     }
+           if (errno == EINTR) {
+        continue;
+           }
+        else if (errno == EPIPE) {
+        perror("Connection failure");
+    }
+         else {
+        perror("send failed");
+    }
+}
 
     return 0;
 }
 
+
+
 int main(void) {
+
+    signal(SIGPIPE, SIG_IGN); 
+
     char buffer[1024];
     char message[1024];
     int server_socket;
@@ -62,12 +76,19 @@ int main(void) {
     printf("Server listening on port 8080...\n");
 
                                                     /*accept*/
-    int client = accept(server_socket, NULL, NULL);
-    if (client == -1) {
-        perror("accept failed");
-        close(server_socket);
-        exit(EXIT_FAILURE);
-    }
+
+int client;
+
+do {
+    client = accept(server_socket, NULL, NULL);
+
+} while (errno == EINTR);
+
+if (client < 0) {
+    perror("accept failed");
+    close(server_socket);
+    exit(EXIT_FAILURE);
+}
     printf("Client connected!\n");
 
                                                     /*timeout*/
@@ -162,7 +183,6 @@ int main(void) {
 
        if (send_all(client, message, strlen(message)) == -1)
                 {
-                    perror("send failed");
                      stop = 1;
                     break;
                 }

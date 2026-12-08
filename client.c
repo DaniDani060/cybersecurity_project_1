@@ -5,6 +5,7 @@
 #include <arpa/inet.h>
 #include <unistd.h>
 #include <string.h>
+#include <errno.h>
 
 int send_all(int fd, const char *buffer, size_t length)
 {
@@ -19,16 +20,33 @@ int send_all(int fd, const char *buffer, size_t length)
         {
             total_sent += n;
         }
-        else
-        {
-            return -1;
+     else if (n < 0) {
+
+        if (errno == EINTR) {
+        continue;
         }
+        else if (errno == EPIPE) {
+        perror("Connection failure");
     }
+         else {
+        perror("send failed");
+    }
+
+    return -1;
+}
+else {
+    printf("No sending progress\n");
+    return -1;
+}
 
     return 0;
 }
+}
 
 int main(void) {
+
+    signal(SIGPIPE, SIG_IGN);
+
     int client_socket;
     char client_buffer[1024];
     char message[1024];
@@ -71,7 +89,6 @@ int main(void) {
 
         if (send_all(client_socket, message, strlen(message)) == -1)
             {
-                perror("send failed");
                 stop = 1;
                 break;
             }
